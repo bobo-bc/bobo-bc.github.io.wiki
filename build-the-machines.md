@@ -1,4 +1,4 @@
-ex---
+---
 title: "Post 2: Creating the machines"
 slug: post-2
 date_published: 2025-05-26T20:19:18.000Z
