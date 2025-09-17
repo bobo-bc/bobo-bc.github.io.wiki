@@ -1,0 +1,107 @@
+prepare the OS for clustering
+
+# 1. Update & install dependencies
+
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y curl gnupg lsb-release
+ 
+
+ 
+
+# 2. Disable swap (required for Kubernetes)
+
+sudo swapoff -a
+sudo sed -i '/ swap / s/^/#/' /etc/fstab
+ 
+
+Install k3s
+
+the first node:
+
+export K3S_TOKEN="Hurts2p33"
+curl -sfL https://get.k3s.io | K3S_TOKEN=$K3S_TOKEN sh -s - server \
+  --cluster-init \
+  --disable traefik \
+  --advertise-address=10.0.0.11 \
+  --node-ip=10.0.0.11 \
+  --tls-san=10.0.0.10
+ 
+
+ 
+
+when complete 
+
+sudo kubectl get nodes
+ 
+
+you should see something like this
+
+NAME   STATUS   ROLES                       AGE     VERSION
+k3s1   Ready    control-plane,etcd,master   3m26s   v1.33.3+k3s1
+ 
+
+ 
+
+you can only have HA if etcd is one of the roles. 
+
+ 
+
+to join a second master node:
+
+export K3S_TOKEN="Hurts2p33"
+ 
+
+then
+ 
+
+export INSTALL_K3S_VERSION="v1.30.0+k3s1"
+export K3S_TOKEN="Hurts2p33"
+export K3S_URL="https://10.0.0.10:6443"
+
+curl -sfL https://get.k3s.io | sh -s - server \
+  --node-ip=10.0.0.12 \
+  --advertise-address=10.0.0.12 \
+  --tls-san=10.0.0.10 \
+  --disable traefik
+ 
+
+The third master change the node IP and advertise address to the IP of the server. 
+
+export INSTALL_K3S_VERSION="v1.30.0+k3s1"
+export K3S_TOKEN="Hurts2p33"
+export K3S_URL="https://10.0.0.10:6443"
+
+curl -sfL https://get.k3s.io | sh -s - server \
+  --node-ip=10.0.0.13 \
+  --advertise-address=10.0.0.13 \
+  --tls-san=10.0.0.10 \
+  --disable traefik
+ 
+
+ 
+
+Add worker nodes:
+
+all worker nodes have the same command
+
+export K3S_TOKEN="Hurts2p33"
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.30.0+k3s1 K3S_URL=https://10.0.0.10:6443 K3S_TOKEN=$K3S_TOKEN sh -
+ 
+
+ 
+
+Reset
+
+If something goes bad and you need to reset the machine
+
+sudo /usr/local/bin/k3s-uninstall.sh
+sudo rm -rf /etc/rancher /var/lib/rancher /var/lib/kubelet /etc/k3s
+sudo reboot
+ 
+
+lately taint the control plane to ensure there is no resource constraints
+
+for node in k3s1 k3s2 k3s3; do
+
+kubectl taint nodes "$node" node-role.kubernetes.io/control-plane=:NoSchedule
+done
